@@ -12,6 +12,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   AlertCircle,
+  Send,
 } from "lucide-react";
 
 interface AssessmentRecord {
@@ -104,6 +105,13 @@ export default function ReportsPage() {
   const [data, setData] = useState<ReportData | null>(null);
   const [aiPlan, setAiPlan] = useState<AiStudyPlan | null>(null);
   const [planLoading, setPlanLoading] = useState(false);
+  const [parentReport, setParentReport] = useState<{
+    textMessage: string;
+    whatsappUrl: string;
+    mailtoUrl: string;
+    emailSent: boolean;
+  } | null>(null);
+  const [parentLoading, setParentLoading] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -118,6 +126,18 @@ export default function ReportsPage() {
     }
     load();
   }, [router]);
+
+  async function buildParentReport() {
+    setParentLoading(true);
+    try {
+      const res = await fetch("/api/parent-report", { method: "POST" });
+      if (res.ok) {
+        setParentReport(await res.json());
+      }
+    } finally {
+      setParentLoading(false);
+    }
+  }
 
   async function generateAiPlan() {
     setPlanLoading(true);
@@ -191,6 +211,14 @@ export default function ReportsPage() {
 
           <div className="flex flex-wrap gap-3">
             <button
+              onClick={buildParentReport}
+              disabled={parentLoading}
+              className="inline-flex items-center gap-2 border border-[#FF4F00] bg-[#FFF5F0] px-4 py-2 text-xs font-semibold text-[#111111] hover:bg-[#FF4F00] hover:text-white disabled:opacity-50"
+            >
+              <Send className="h-4 w-4" />
+              {parentLoading ? "Preparing..." : "Send Parent Report (WhatsApp / Email)"}
+            </button>
+            <button
               onClick={generateAiPlan}
               disabled={planLoading}
               className="inline-flex items-center gap-2 border border-[#111111] bg-white px-4 py-2 text-xs font-semibold text-[#111111] hover:bg-[#F7F7F8] disabled:opacity-50"
@@ -214,6 +242,40 @@ export default function ReportsPage() {
             </button>
           </div>
         </div>
+
+        {parentReport && (
+          <section className="no-print mb-6 border border-[#FF4F00] bg-[#FFF9F6] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E4E7] pb-3">
+              <div className="text-xs font-bold uppercase text-[#FF4F00]">
+                Weekly Parent Summary Ready
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={parentReport.whatsappUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="bg-[#111111] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#FF4F00]"
+                >
+                  Send via WhatsApp →
+                </a>
+                <a
+                  href={parentReport.mailtoUrl}
+                  className="border border-[#111111] bg-white px-3 py-1.5 text-xs font-semibold text-[#111111] hover:bg-[#F7F7F8]"
+                >
+                  Open in Email App
+                </a>
+              </div>
+            </div>
+            <pre className="mt-3 whitespace-pre-wrap font-sans text-xs leading-relaxed text-[#111111]">
+              {parentReport.textMessage}
+            </pre>
+            {parentReport.emailSent && (
+              <div className="mt-2 text-xs font-semibold text-emerald-700">
+                Email also dispatched automatically to parent&apos;s email!
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Printable Dossier Header */}
         <div className="border border-[#111111] p-6">

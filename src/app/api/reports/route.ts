@@ -132,6 +132,52 @@ export async function GET(req: Request) {
         )
       : null;
 
+  // Compute Mastery XP & Daily Study Streak from real logs/assessments
+  const masteryXp =
+    totalMastered * 50 + assessments.length * 25 + studyLogs.length * 10;
+
+  const activeDaysSet = new Set<string>();
+  studyLogs.forEach((l) => {
+    activeDaysSet.add(new Date(l.created_at).toISOString().slice(0, 10));
+  });
+  assessments.forEach((a) => {
+    activeDaysSet.add(new Date(a.created_at).toISOString().slice(0, 10));
+  });
+
+  let dailyStreak = 0;
+  const cursor = new Date();
+  for (let i = 0; i < 60; i++) {
+    const key = cursor.toISOString().slice(0, 10);
+    if (activeDaysSet.has(key)) {
+      dailyStreak += 1;
+      cursor.setUTCDate(cursor.getUTCDate() - 1);
+    } else if (i === 0) {
+      // Allow streak to continue if studied yesterday but not yet today
+      cursor.setUTCDate(cursor.getUTCDate() - 1);
+    } else {
+      break;
+    }
+  }
+
+  // Days to CBSE Board Exam cycle (Feb 15 of next upcoming exam year)
+  const now = new Date();
+  let boardYear = now.getUTCFullYear();
+  const feb15ThisYear = new Date(Date.UTC(boardYear, 1, 15));
+  if (now > feb15ThisYear) boardYear += 1;
+  const nextBoardDate = new Date(Date.UTC(boardYear, 1, 15));
+  const daysToBoardExam = Math.max(
+    0,
+    Math.ceil((nextBoardDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+  );
+
+  const badges: Array<{ id: string; label: string; earned: boolean }> = [
+    { id: "first-step", label: "First Assessment", earned: assessments.length >= 1 },
+    { id: "chapter-master", label: "Chapter Master", earned: totalMastered >= 1 },
+    { id: "case-solver", label: "NEP Case Solver", earned: assessments.some((a) => a.assessment_type === "case_study") },
+    { id: "mock-warrior", label: "Board Mock Ready", earned: assessments.some((a) => a.assessment_type === "mock_exam") },
+    { id: "streak-3", label: "3-Day Streak", earned: dailyStreak >= 3 },
+  ];
+
   return NextResponse.json({
     student,
     activeGrade,
@@ -142,6 +188,10 @@ export async function GET(req: Request) {
       totalAssessments: assessments.length,
       avgExamScore,
       totalStudyMinutes,
+      masteryXp,
+      dailyStreak,
+      daysToBoardExam,
+      badges,
     },
     subjectSummaries,
     assessments,

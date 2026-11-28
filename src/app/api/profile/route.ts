@@ -30,6 +30,10 @@ export async function PUT(req: Request) {
       rollNumber,
       targetPercentage,
       avatarUrl,
+      parentName,
+      parentEmail,
+      parentWhatsapp,
+      weeklyReportEnabled,
     } = (await req.json()) as {
       firstName?: string;
       lastName?: string;
@@ -38,6 +42,10 @@ export async function PUT(req: Request) {
       rollNumber?: string;
       targetPercentage?: number;
       avatarUrl?: string;
+      parentName?: string;
+      parentEmail?: string;
+      parentWhatsapp?: string;
+      weeklyReportEnabled?: boolean;
     };
 
     const fn = (firstName || "").trim();
@@ -57,11 +65,13 @@ export async function PUT(req: Request) {
         ? avatarUrl.trim()
         : getDefaultAvatarSvgDataUrl(student.phone || student.email, fullName);
 
+    const cleanWhatsapp = (parentWhatsapp || "").replace(/\D/g, "").slice(-10);
     await dbRun(
       `UPDATE students
        SET name = ?, first_name = ?, last_name = ?, grade_level = ?,
            school_name = ?, roll_number = ?, target_percentage = ?,
-           avatar_url = ?, profile_completed = 1
+           avatar_url = ?, parent_name = ?, parent_email = ?, parent_whatsapp = ?,
+           weekly_report_enabled = ?, profile_completed = 1
        WHERE id = ?`,
       [
         fullName,
@@ -72,6 +82,10 @@ export async function PUT(req: Request) {
         rollNumber?.trim() || student.roll_number,
         target,
         finalAvatar,
+        parentName?.trim() || "",
+        parentEmail?.trim().toLowerCase() || "",
+        cleanWhatsapp,
+        weeklyReportEnabled === false ? 0 : 1,
         student.id,
       ]
     );

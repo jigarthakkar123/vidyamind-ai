@@ -23,6 +23,10 @@ export default function ProfilePage() {
   const [targetPercentage, setTargetPercentage] = useState(95);
   const [avatarUrl, setAvatarUrl] = useState("");
   const [seed, setSeed] = useState("student");
+  const [parentName, setParentName] = useState("");
+  const [parentEmail, setParentEmail] = useState("");
+  const [parentWhatsapp, setParentWhatsapp] = useState("");
+  const [weeklyReportEnabled, setWeeklyReportEnabled] = useState(true);
 
   useEffect(() => {
     fetch("/api/profile")
@@ -45,6 +49,10 @@ export default function ProfilePage() {
           setTargetPercentage(s.target_percentage || 95);
           setAvatarUrl(s.avatar_url || "");
           setSeed(s.phone || s.email || s.name);
+          setParentName(s.parent_name || "");
+          setParentEmail(s.parent_email || "");
+          setParentWhatsapp(s.parent_whatsapp || "");
+          setWeeklyReportEnabled(s.weekly_report_enabled !== 0);
         }
         setLoading(false);
       });
@@ -103,6 +111,10 @@ export default function ProfilePage() {
           rollNumber,
           targetPercentage,
           avatarUrl,
+          parentName,
+          parentEmail,
+          parentWhatsapp,
+          weeklyReportEnabled,
         }),
       });
       const json = await res.json();
@@ -298,6 +310,59 @@ export default function ProfilePage() {
               onChange={(e) => setSchoolName(e.target.value)}
               className="mt-1 w-full border border-[#E4E4E7] px-3 py-2 text-sm focus:border-[#111111] focus:outline-none"
             />
+          </div>
+
+          {/* Parent Loop Section */}
+          <div className="border border-[#E4E4E7] bg-[#F7F7F8] p-5 space-y-4">
+            <div className="text-xs font-bold uppercase tracking-wider text-[#FF4F00]">
+              Parent / Guardian Weekly Report Loop (Sunday Digest)
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#52525B]">
+                  Parent Name
+                </label>
+                <input
+                  value={parentName}
+                  onChange={(e) => setParentName(e.target.value)}
+                  placeholder="e.g. Rajesh Verma"
+                  className="mt-1 w-full border border-[#E4E4E7] bg-white px-3 py-2 text-sm focus:border-[#111111] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#52525B]">
+                  Parent Email
+                </label>
+                <input
+                  type="email"
+                  value={parentEmail}
+                  onChange={(e) => setParentEmail(e.target.value)}
+                  placeholder="parent@gmail.com"
+                  className="mt-1 w-full border border-[#E4E4E7] bg-white px-3 py-2 text-sm focus:border-[#111111] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#52525B]">
+                  Parent WhatsApp (+91)
+                </label>
+                <input
+                  type="tel"
+                  value={parentWhatsapp}
+                  onChange={(e) => setParentWhatsapp(e.target.value)}
+                  placeholder="9876543210"
+                  className="mt-1 w-full border border-[#E4E4E7] bg-white px-3 py-2 text-sm tabular-nums focus:border-[#111111] focus:outline-none"
+                />
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-xs font-medium text-[#111111]">
+              <input
+                type="checkbox"
+                checked={weeklyReportEnabled}
+                onChange={(e) => setWeeklyReportEnabled(e.target.checked)}
+                className="accent-[#FF4F00]"
+              />
+              Enable Automated Sunday Weekly Progress Summary (WhatsApp &amp; Email)
+            </label>
           </div>
 
           <button

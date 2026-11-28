@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Navbar } from "@/components/Navbar";
 import { AnalyticsCharts } from "@/components/AnalyticsCharts";
 import { getDefaultAvatarSvgDataUrl } from "@/lib/avatar";
-import { ArrowRight, FileBarChart2, AlertCircle, CheckCircle2 } from "lucide-react";
+import { ArrowRight, FileBarChart2, AlertCircle, CheckCircle2, Flame, Trophy, Calendar } from "lucide-react";
 
 interface ChapterProgress {
   mastery_percent: number;
@@ -63,6 +63,10 @@ interface ReportPayload {
     totalAssessments: number;
     avgExamScore: number | null;
     totalStudyMinutes: number;
+    masteryXp?: number;
+    dailyStreak?: number;
+    daysToBoardExam?: number;
+    badges?: Array<{ id: string; label: string; earned: boolean }>;
   };
   subjectSummaries: SubjectSummary[];
   assessments: Array<{ title: string; percentage: number }>;
@@ -208,6 +212,60 @@ export default function DashboardPage() {
             <div className="mt-2 text-3xl font-bold text-[#111111] tabular-nums">
               {data.overview.totalAssessments}
             </div>
+          </div>
+        </div>
+
+        {/* Engagement Strip: Streak, Mastery XP, Board Countdown & Badges */}
+        <div className="mt-6 grid gap-4 border border-[#111111] bg-[#F7F7F8] p-4 md:grid-cols-12">
+          <div className="flex items-center gap-3 md:col-span-3">
+            <Flame className="h-5 w-5 text-[#FF4F00]" />
+            <div className="tabular-nums">
+              <div className="text-[11px] font-semibold uppercase text-[#52525B]">
+                Daily Study Streak
+              </div>
+              <div className="text-lg font-bold text-[#111111]">
+                {data.overview.dailyStreak ?? 0} Days
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 md:col-span-3">
+            <Trophy className="h-5 w-5 text-[#FF4F00]" />
+            <div className="tabular-nums">
+              <div className="text-[11px] font-semibold uppercase text-[#52525B]">
+                Mastery XP
+              </div>
+              <div className="text-lg font-bold text-[#111111]">
+                {data.overview.masteryXp ?? 0} XP
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 md:col-span-3">
+            <Calendar className="h-5 w-5 text-[#FF4F00]" />
+            <div className="tabular-nums">
+              <div className="text-[11px] font-semibold uppercase text-[#52525B]">
+                Board Readiness Countdown
+              </div>
+              <div className="text-lg font-bold text-[#111111]">
+                {data.overview.daysToBoardExam ?? 0} Days
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 md:col-span-3">
+            {(data.overview.badges || []).map((b) => (
+              <span
+                key={b.id}
+                className={`border px-2 py-0.5 text-[10px] font-semibold ${
+                  b.earned
+                    ? "border-[#FF4F00] bg-[#FFF5F0] text-[#111111]"
+                    : "border-[#E4E4E7] bg-white text-[#A1A1AA]"
+                }`}
+              >
+                {b.label}
+              </span>
+            ))}
           </div>
         </div>
 

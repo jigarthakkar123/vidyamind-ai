@@ -1,0 +1,16 @@
+{
+  "name": "VidyaMind AI — CBSE Classes 5–12",
+  "short_name": "VidyaMind AI",
+  "description": "CBSE & NCERT AI Mastery Platform with Interactive Labs, Case Studies, Step-Marking, and 1-Click Reports.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#FF4F00",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

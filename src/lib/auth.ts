@@ -21,6 +21,10 @@ export interface StudentUser {
   roll_number: string;
   target_percentage: number;
   grade_level: number;
+  parent_name: string;
+  parent_email: string;
+  parent_whatsapp: string;
+  weekly_report_enabled: number;
   created_at: string;
 }
 
@@ -80,7 +84,7 @@ export async function getCurrentStudent(): Promise<StudentUser | null> {
   if (!studentId) return null;
 
   const row = await dbGet<StudentUser>(
-    "SELECT id, name, first_name, last_name, avatar_url, profile_completed, email, phone, school_name, roll_number, target_percentage, grade_level, created_at FROM students WHERE id = ?",
+    "SELECT id, name, first_name, last_name, avatar_url, profile_completed, email, phone, school_name, roll_number, target_percentage, grade_level, parent_name, parent_email, parent_whatsapp, weekly_report_enabled, created_at FROM students WHERE id = ?",
     [studentId]
   );
   return row ?? null;

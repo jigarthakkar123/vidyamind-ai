@@ -79,6 +79,10 @@ export async function ensureDbReady(): Promise<void> {
           roll_number TEXT NOT NULL DEFAULT 'X-101',
           target_percentage INTEGER NOT NULL DEFAULT 95,
           grade_level INTEGER NOT NULL DEFAULT 10,
+          parent_name TEXT NOT NULL DEFAULT '',
+          parent_email TEXT NOT NULL DEFAULT '',
+          parent_whatsapp TEXT NOT NULL DEFAULT '',
+          weekly_report_enabled INTEGER NOT NULL DEFAULT 1,
           created_at TIMESTAMP NOT NULL DEFAULT NOW()
         );
 
@@ -155,6 +159,10 @@ export async function ensureDbReady(): Promise<void> {
           roll_number TEXT NOT NULL DEFAULT 'X-101',
           target_percentage INTEGER NOT NULL DEFAULT 95,
           grade_level INTEGER NOT NULL DEFAULT 10,
+          parent_name TEXT NOT NULL DEFAULT '',
+          parent_email TEXT NOT NULL DEFAULT '',
+          parent_whatsapp TEXT NOT NULL DEFAULT '',
+          weekly_report_enabled INTEGER NOT NULL DEFAULT 1,
           created_at TEXT NOT NULL DEFAULT (datetime('now'))
         );
 
@@ -217,6 +225,28 @@ export async function ensureDbReady(): Promise<void> {
           FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
         );
       `);
+    }
+
+    if (USE_POSTGRES) {
+      const pool = getPgPool();
+      await pool.query(`ALTER TABLE students ADD COLUMN IF NOT EXISTS parent_name TEXT NOT NULL DEFAULT '';`);
+      await pool.query(`ALTER TABLE students ADD COLUMN IF NOT EXISTS parent_email TEXT NOT NULL DEFAULT '';`);
+      await pool.query(`ALTER TABLE students ADD COLUMN IF NOT EXISTS parent_whatsapp TEXT NOT NULL DEFAULT '';`);
+      await pool.query(`ALTER TABLE students ADD COLUMN IF NOT EXISTS weekly_report_enabled INTEGER NOT NULL DEFAULT 1;`);
+    } else {
+      const db = getSqlite();
+      for (const col of [
+        "ALTER TABLE students ADD COLUMN parent_name TEXT NOT NULL DEFAULT '';",
+        "ALTER TABLE students ADD COLUMN parent_email TEXT NOT NULL DEFAULT '';",
+        "ALTER TABLE students ADD COLUMN parent_whatsapp TEXT NOT NULL DEFAULT '';",
+        "ALTER TABLE students ADD COLUMN weekly_report_enabled INTEGER NOT NULL DEFAULT 1;",
+      ]) {
+        try {
+          db.exec(col);
+        } catch {
+          // Column already exists
+        }
+      }
     }
 
     // Seed demo & test students idempotently

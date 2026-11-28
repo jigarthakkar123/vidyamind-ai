@@ -8,9 +8,10 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "VidyaMind AI — CBSE Class 10 Mastery & Assessment Platform",
+  title: "VidyaMind AI — CBSE Class 5–12 Mastery & Assessment Platform",
   description:
-    "AI-powered CBSE Class 10 & NCERT interactive learning, NEP 2020 case studies, step-marking grading, and 1-click student progress reports.",
+    "AI-powered CBSE & NCERT interactive learning, NEP 2020 case studies, step-marking grading, and 1-click student progress reports.",
+  manifest: "/manifest.json",
 };
 
 export default function RootLayout({
