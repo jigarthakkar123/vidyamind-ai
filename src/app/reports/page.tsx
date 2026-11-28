@@ -372,7 +372,7 @@ export default function ReportsPage() {
                   {data.assessments.map((a) => (
                     <tr key={a.id}>
                       <td className="px-4 py-3 text-[#52525B]">
-                        {a.created_at.slice(0, 16)}
+                        {new Date(a.created_at).toISOString().slice(0, 16).replace("T", " ")}
                       </td>
                       <td className="px-4 py-3 uppercase text-[#52525B]">
                         {a.assessment_type.replace("_", " ")}

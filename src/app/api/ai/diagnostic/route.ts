@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentStudent } from "@/lib/auth";
 import { getSubjectAndChapterAnyGrade as getSubjectAndChapter } from "@/data/cbseAllGrades";
 import { generateStructuredJson } from "@/lib/gemini";
-import { getDb, recalculateChapterMastery } from "@/lib/db";
+import { dbRun, recalculateChapterMastery } from "@/lib/db";
 
 interface DiagnosticQuestion {
   id: string;
@@ -96,62 +96,61 @@ export async function PUT(req: Request) {
 
     let correct = 0;
     const weakSkills: string[] = [];
-    const db = getDb();
 
-    questions.forEach((q, idx) => {
+    for (let idx = 0; idx < questions.length; idx++) {
+      const q = questions[idx];
       if (selectedAnswers[idx] === q.correctIndex) {
         correct += 1;
       } else {
         weakSkills.push(q.prerequisiteSkill);
-        db.prepare(
+        await dbRun(
           `INSERT INTO spaced_repetition (student_id, subject_id, chapter_id, concept_title, prompt, answer)
-           VALUES (?, ?, ?, ?, ?, ?)`
-        ).run(
-          student.id,
-          subjectId,
-          chapterId,
-          q.prerequisiteSkill,
-          q.question,
-          `${q.options[q.correctIndex]} — ${q.explanation}`
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [
+            student.id,
+            subjectId,
+            chapterId,
+            q.prerequisiteSkill,
+            q.question,
+            `${q.options[q.correctIndex]} — ${q.explanation}`,
+          ]
         );
       }
-    });
+    }
 
     const percentage = Math.round((correct / Math.max(1, questions.length)) * 100);
 
-    db.prepare(
+    await dbRun(
       `INSERT INTO chapter_progress (student_id, subject_id, chapter_id, diagnostic_score, status)
        VALUES (?, ?, ?, ?, 'in_progress')
        ON CONFLICT(student_id, subject_id, chapter_id)
-       DO UPDATE SET diagnostic_score = excluded.diagnostic_score, updated_at = datetime('now')`
-    ).run(student.id, subjectId, chapterId, percentage);
+       DO UPDATE SET diagnostic_score = excluded.diagnostic_score, updated_at = datetime('now')`,
+      [student.id, subjectId, chapterId, percentage]
+    );
 
-    db.prepare(
+    await dbRun(
       `INSERT INTO assessments (student_id, subject_id, chapter_id, assessment_type, title, score, max_score, percentage, competency_breakdown_json, details_json)
-       VALUES (?, ?, ?, 'diagnostic', ?, ?, ?, ?, ?, ?)`
-    ).run(
-      student.id,
-      subjectId,
-      chapterId,
-      `Diagnostic: ${found.chapter.title}`,
-      correct,
-      questions.length,
-      percentage,
-      JSON.stringify({ weakSkills }),
-      JSON.stringify({ selectedAnswers, total: questions.length })
+       VALUES (?, ?, ?, 'diagnostic', ?, ?, ?, ?, ?, ?)`,
+      [
+        student.id,
+        subjectId,
+        chapterId,
+        `Diagnostic: ${found.chapter.title}`,
+        correct,
+        questions.length,
+        percentage,
+        JSON.stringify({ weakSkills }),
+        JSON.stringify({ selectedAnswers, total: questions.length }),
+      ]
     );
 
-    db.prepare(
+    await dbRun(
       `INSERT INTO study_logs (student_id, subject_id, chapter_id, activity_type, duration_minutes, notes)
-       VALUES (?, ?, ?, 'diagnostic', 8, ?)`
-    ).run(
-      student.id,
-      subjectId,
-      chapterId,
-      `Scored ${correct}/${questions.length} (${percentage}%)`
+       VALUES (?, ?, ?, 'diagnostic', 8, ?)`,
+      [student.id, subjectId, chapterId, `Scored ${correct}/${questions.length} (${percentage}%)`]
     );
 
-    recalculateChapterMastery(db, student.id, subjectId, chapterId);
+    await recalculateChapterMastery(student.id, subjectId, chapterId);
 
     return NextResponse.json({
       score: correct,

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentStudent } from "@/lib/auth";
 import { getSubjectAndChapterAnyGrade as getSubjectAndChapter } from "@/data/cbseAllGrades";
 import { socraticTutorTurn } from "@/lib/gemini";
-import { getDb, recalculateChapterMastery } from "@/lib/db";
+import { dbRun, recalculateChapterMastery } from "@/lib/db";
 
 export async function POST(req: Request) {
   const student = await getCurrentStudent();
@@ -39,14 +39,14 @@ export async function POST(req: Request) {
       previousInteractionId,
     });
 
-    const db = getDb();
-    db.prepare(
+    await dbRun(
       `INSERT INTO chapter_progress (student_id, subject_id, chapter_id, interactive_done, status)
        VALUES (?, ?, ?, 1, 'in_progress')
        ON CONFLICT(student_id, subject_id, chapter_id)
-       DO UPDATE SET interactive_done = 1, updated_at = datetime('now')`
-    ).run(student.id, subjectId, chapterId);
-    recalculateChapterMastery(db, student.id, subjectId, chapterId);
+       DO UPDATE SET interactive_done = 1, updated_at = datetime('now')`,
+      [student.id, subjectId, chapterId]
+    );
+    await recalculateChapterMastery(student.id, subjectId, chapterId);
 
     return NextResponse.json(result);
   } catch (err) {

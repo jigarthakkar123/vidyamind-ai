@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb, verifyPassword } from "@/lib/db";
+import { dbGet, verifyPassword } from "@/lib/db";
 import { setSessionCookie } from "@/lib/auth";
 
 export async function POST(req: Request) {
@@ -16,20 +16,15 @@ export async function POST(req: Request) {
       );
     }
 
-    const db = getDb();
-    const student = db
-      .prepare("SELECT * FROM students WHERE email = ?")
-      .get(email.trim().toLowerCase()) as
-      | {
-          id: number;
-          name: string;
-          email: string;
-          password_hash: string;
-          school_name: string;
-          roll_number: string;
-          target_percentage: number;
-        }
-      | undefined;
+    const student = await dbGet<{
+      id: number;
+      name: string;
+      email: string;
+      password_hash: string;
+      school_name: string;
+      roll_number: string;
+      target_percentage: number;
+    }>("SELECT * FROM students WHERE email = ?", [email.trim().toLowerCase()]);
 
     if (!student || !verifyPassword(password, student.password_hash)) {
       return NextResponse.json(

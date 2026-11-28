@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentStudent } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { dbAll } from "@/lib/db";
 import { getSubjectsForGrade } from "@/data/cbseAllGrades";
 import { generateStructuredJson } from "@/lib/gemini";
 
@@ -16,11 +16,7 @@ export async function GET(req: Request) {
     gradeParam >= 5 && gradeParam <= 12 ? gradeParam : student.grade_level || 10;
   const gradeSubjects = getSubjectsForGrade(activeGrade);
 
-  const db = getDb();
-
-  const progressRows = db
-    .prepare("SELECT * FROM chapter_progress WHERE student_id = ?")
-    .all(student.id) as Array<{
+  const progressRows = await dbAll<{
     subject_id: string;
     chapter_id: string;
     diagnostic_score: number | null;
@@ -31,13 +27,9 @@ export async function GET(req: Request) {
     mastery_percent: number;
     status: string;
     updated_at: string;
-  }>;
+  }>("SELECT * FROM chapter_progress WHERE student_id = ?", [student.id]);
 
-  const assessments = db
-    .prepare(
-      "SELECT * FROM assessments WHERE student_id = ? ORDER BY created_at DESC LIMIT 50"
-    )
-    .all(student.id) as Array<{
+  const assessments = await dbAll<{
     id: number;
     subject_id: string;
     chapter_id: string;
@@ -48,13 +40,12 @@ export async function GET(req: Request) {
     percentage: number;
     competency_breakdown_json: string;
     created_at: string;
-  }>;
+  }>(
+    "SELECT * FROM assessments WHERE student_id = ? ORDER BY created_at DESC LIMIT 50",
+    [student.id]
+  );
 
-  const studyLogs = db
-    .prepare(
-      "SELECT * FROM study_logs WHERE student_id = ? ORDER BY created_at DESC LIMIT 40"
-    )
-    .all(student.id) as Array<{
+  const studyLogs = await dbAll<{
     id: number;
     subject_id: string;
     chapter_id: string;
@@ -62,13 +53,15 @@ export async function GET(req: Request) {
     duration_minutes: number;
     notes: string;
     created_at: string;
-  }>;
+  }>(
+    "SELECT * FROM study_logs WHERE student_id = ? ORDER BY created_at DESC LIMIT 40",
+    [student.id]
+  );
 
-  const spacedQueue = db
-    .prepare(
-      "SELECT * FROM spaced_repetition WHERE student_id = ? ORDER BY created_at DESC LIMIT 20"
-    )
-    .all(student.id);
+  const spacedQueue = await dbAll(
+    "SELECT * FROM spaced_repetition WHERE student_id = ? ORDER BY created_at DESC LIMIT 20",
+    [student.id]
+  );
 
   const progressMap = new Map(
     progressRows.map((r) => [`${r.subject_id}:${r.chapter_id}`, r])
@@ -164,15 +157,14 @@ export async function POST() {
   }
 
   try {
-    const db = getDb();
-    const progressRows = db
-      .prepare("SELECT * FROM chapter_progress WHERE student_id = ?")
-      .all(student.id);
-    const recentAssessments = db
-      .prepare(
-        "SELECT subject_id, chapter_id, assessment_type, title, percentage FROM assessments WHERE student_id = ? ORDER BY created_at DESC LIMIT 15"
-      )
-      .all(student.id);
+    const progressRows = await dbAll(
+      "SELECT * FROM chapter_progress WHERE student_id = ?",
+      [student.id]
+    );
+    const recentAssessments = await dbAll(
+      "SELECT subject_id, chapter_id, assessment_type, title, percentage FROM assessments WHERE student_id = ? ORDER BY created_at DESC LIMIT 15",
+      [student.id]
+    );
 
     const prompt = `Analyze this CBSE Class 10 student's real study telemetry and create a sharp, actionable 7-Day Board Score Boost Plan.
 Student: ${student.name}, Target Board %: ${student.target_percentage}%.

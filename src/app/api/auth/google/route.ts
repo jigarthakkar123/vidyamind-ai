@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { createPasswordHash, getDb } from "@/lib/db";
+import { createPasswordHash, dbGet, dbInsert } from "@/lib/db";
 import { setSessionCookie } from "@/lib/auth";
 
 export async function GET(req: Request) {
@@ -62,29 +62,28 @@ export async function GET(req: Request) {
       return NextResponse.redirect(`${origin}/login?google_notice=No+email+returned+from+Google`);
     }
 
-    const db = getDb();
     const normalizedEmail = profile.email.toLowerCase();
-    let student = db
-      .prepare("SELECT id FROM students WHERE email = ?")
-      .get(normalizedEmail) as { id: number } | undefined;
+    let student = await dbGet<{ id: number }>(
+      "SELECT id FROM students WHERE email = ?",
+      [normalizedEmail]
+    );
 
     if (!student) {
       const hash = createPasswordHash(crypto.randomBytes(16).toString("hex"));
       const fullName = profile.name || "Google Student";
-      const res = db
-        .prepare(
-          `INSERT INTO students (name, first_name, last_name, avatar_url, profile_completed, email, auth_provider, password_hash, school_name, roll_number, target_percentage, grade_level)
-           VALUES (?, ?, ?, ?, 1, ?, 'google', ?, 'CBSE Senior Secondary School', 'G-101', 95, 10)`
-        )
-        .run(
+      const newId = await dbInsert(
+        `INSERT INTO students (name, first_name, last_name, avatar_url, profile_completed, email, auth_provider, password_hash, school_name, roll_number, target_percentage, grade_level)
+         VALUES (?, ?, ?, ?, 1, ?, 'google', ?, 'CBSE Senior Secondary School', 'G-101', 95, 10)`,
+        [
           fullName,
           profile.given_name || fullName.split(" ")[0] || "",
           profile.family_name || fullName.split(" ").slice(1).join(" ") || "",
           profile.picture || "",
           normalizedEmail,
-          hash
-        );
-      student = { id: Number(res.lastInsertRowid) };
+          hash,
+        ]
+      );
+      student = { id: newId };
     }
 
     await setSessionCookie(student.id);

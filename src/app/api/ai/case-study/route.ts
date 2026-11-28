@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentStudent } from "@/lib/auth";
 import { getSubjectAndChapterAnyGrade as getSubjectAndChapter } from "@/data/cbseAllGrades";
 import { generateStructuredJson } from "@/lib/gemini";
-import { getDb, recalculateChapterMastery } from "@/lib/db";
+import { dbRun, recalculateChapterMastery } from "@/lib/db";
 
 interface CaseStudySubQuestion {
   id: string;
@@ -102,64 +102,63 @@ export async function PUT(req: Request) {
 
     let correct = 0;
     const weakCompetencies: string[] = [];
-    const db = getDb();
 
-    caseStudy.subQuestions.forEach((q, idx) => {
+    for (let idx = 0; idx < caseStudy.subQuestions.length; idx++) {
+      const q = caseStudy.subQuestions[idx];
       if (selectedAnswers[idx] === q.correctIndex) {
         correct += 1;
       } else {
         weakCompetencies.push(q.competencyTag);
-        db.prepare(
+        await dbRun(
           `INSERT INTO spaced_repetition (student_id, subject_id, chapter_id, concept_title, prompt, answer)
-           VALUES (?, ?, ?, ?, ?, ?)`
-        ).run(
-          student.id,
-          subjectId,
-          chapterId,
-          q.competencyTag,
-          q.question,
-          `${q.options[q.correctIndex]} — ${q.explanation}`
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [
+            student.id,
+            subjectId,
+            chapterId,
+            q.competencyTag,
+            q.question,
+            `${q.options[q.correctIndex]} — ${q.explanation}`,
+          ]
         );
       }
-    });
+    }
 
     const percentage = Math.round(
       (correct / Math.max(1, caseStudy.subQuestions.length)) * 100
     );
 
-    db.prepare(
+    await dbRun(
       `INSERT INTO chapter_progress (student_id, subject_id, chapter_id, case_study_score, status)
        VALUES (?, ?, ?, ?, 'in_progress')
        ON CONFLICT(student_id, subject_id, chapter_id)
-       DO UPDATE SET case_study_score = excluded.case_study_score, updated_at = datetime('now')`
-    ).run(student.id, subjectId, chapterId, percentage);
+       DO UPDATE SET case_study_score = excluded.case_study_score, updated_at = datetime('now')`,
+      [student.id, subjectId, chapterId, percentage]
+    );
 
-    db.prepare(
+    await dbRun(
       `INSERT INTO assessments (student_id, subject_id, chapter_id, assessment_type, title, score, max_score, percentage, competency_breakdown_json, details_json)
-       VALUES (?, ?, ?, 'case_study', ?, ?, ?, ?, ?, ?)`
-    ).run(
-      student.id,
-      subjectId,
-      chapterId,
-      `Case Study: ${caseStudy.caseTitle}`,
-      correct,
-      caseStudy.subQuestions.length,
-      percentage,
-      JSON.stringify({ weakCompetencies }),
-      JSON.stringify({ selectedAnswers })
+       VALUES (?, ?, ?, 'case_study', ?, ?, ?, ?, ?, ?)`,
+      [
+        student.id,
+        subjectId,
+        chapterId,
+        `Case Study: ${caseStudy.caseTitle}`,
+        correct,
+        caseStudy.subQuestions.length,
+        percentage,
+        JSON.stringify({ weakCompetencies }),
+        JSON.stringify({ selectedAnswers }),
+      ]
     );
 
-    db.prepare(
+    await dbRun(
       `INSERT INTO study_logs (student_id, subject_id, chapter_id, activity_type, duration_minutes, notes)
-       VALUES (?, ?, ?, 'case_study', 12, ?)`
-    ).run(
-      student.id,
-      subjectId,
-      chapterId,
-      `${caseStudy.caseTitle}: ${correct}/${caseStudy.subQuestions.length}`
+       VALUES (?, ?, ?, 'case_study', 12, ?)`,
+      [student.id, subjectId, chapterId, `${caseStudy.caseTitle}: ${correct}/${caseStudy.subQuestions.length}`]
     );
 
-    recalculateChapterMastery(db, student.id, subjectId, chapterId);
+    await recalculateChapterMastery(student.id, subjectId, chapterId);
 
     return NextResponse.json({
       score: correct,

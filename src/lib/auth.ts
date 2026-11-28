@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
-import { getDb } from "./db";
+import { dbGet } from "./db";
 
 const COOKIE_NAME = "vidyamind_session";
 
@@ -79,11 +79,9 @@ export async function getCurrentStudent(): Promise<StudentUser | null> {
   const studentId = verifySessionToken(token);
   if (!studentId) return null;
 
-  const db = getDb();
-  const row = db
-    .prepare(
-      "SELECT id, name, first_name, last_name, avatar_url, profile_completed, email, phone, school_name, roll_number, target_percentage, grade_level, created_at FROM students WHERE id = ?"
-    )
-    .get(studentId) as StudentUser | undefined;
+  const row = await dbGet<StudentUser>(
+    "SELECT id, name, first_name, last_name, avatar_url, profile_completed, email, phone, school_name, roll_number, target_percentage, grade_level, created_at FROM students WHERE id = ?",
+    [studentId]
+  );
   return row ?? null;
 }

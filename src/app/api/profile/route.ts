@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { getCurrentStudent } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { dbRun } from "@/lib/db";
 import { getDefaultAvatarSvgDataUrl } from "@/lib/avatar";
 
 export async function GET() {
@@ -57,23 +57,23 @@ export async function PUT(req: Request) {
         ? avatarUrl.trim()
         : getDefaultAvatarSvgDataUrl(student.phone || student.email, fullName);
 
-    const db = getDb();
-    db.prepare(
+    await dbRun(
       `UPDATE students
        SET name = ?, first_name = ?, last_name = ?, grade_level = ?,
            school_name = ?, roll_number = ?, target_percentage = ?,
            avatar_url = ?, profile_completed = 1
-       WHERE id = ?`
-    ).run(
-      fullName,
-      fn,
-      ln,
-      grade,
-      schoolName?.trim() || student.school_name,
-      rollNumber?.trim() || student.roll_number,
-      target,
-      finalAvatar,
-      student.id
+       WHERE id = ?`,
+      [
+        fullName,
+        fn,
+        ln,
+        grade,
+        schoolName?.trim() || student.school_name,
+        rollNumber?.trim() || student.roll_number,
+        target,
+        finalAvatar,
+        student.id,
+      ]
     );
 
     const updated = await getCurrentStudent();

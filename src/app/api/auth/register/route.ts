@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createPasswordHash, getDb } from "@/lib/db";
+import { createPasswordHash, dbGet, dbInsert } from "@/lib/db";
 import { setSessionCookie } from "@/lib/auth";
 
 export async function POST(req: Request) {
@@ -23,10 +23,10 @@ export async function POST(req: Request) {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const db = getDb();
-    const existing = db
-      .prepare("SELECT id FROM students WHERE email = ?")
-      .get(normalizedEmail);
+    const existing = await dbGet<{ id: number }>(
+      "SELECT id FROM students WHERE email = ?",
+      [normalizedEmail]
+    );
 
     if (existing) {
       return NextResponse.json(
@@ -37,22 +37,26 @@ export async function POST(req: Request) {
 
     const grade = Math.min(12, Math.max(5, Number(gradeLevel) || 10));
     const hash = createPasswordHash(password);
-    const result = db
-      .prepare(
-        `INSERT INTO students (name, email, password_hash, school_name, roll_number, target_percentage, grade_level)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
+    const parts = name.trim().split(/\s+/);
+    const firstName = parts[0] || "";
+    const lastName = parts.slice(1).join(" ");
+
+    const studentId = await dbInsert(
+      `INSERT INTO students (name, first_name, last_name, profile_completed, email, password_hash, school_name, roll_number, target_percentage, grade_level)
+       VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`,
+      [
         name.trim(),
+        firstName,
+        lastName,
         normalizedEmail,
         hash,
         schoolName?.trim() || "CBSE Senior Secondary School",
         rollNumber?.trim() || "X-101",
         Number(targetPercentage) || 95,
-        grade
-      );
+        grade,
+      ]
+    );
 
-    const studentId = Number(result.lastInsertRowid);
     await setSessionCookie(studentId);
 
     return NextResponse.json({
@@ -63,6 +67,7 @@ export async function POST(req: Request) {
         school_name: schoolName?.trim() || "CBSE Senior Secondary School",
         roll_number: rollNumber?.trim() || "X-101",
         target_percentage: Number(targetPercentage) || 95,
+        grade_level: grade,
       },
     });
   } catch (err) {

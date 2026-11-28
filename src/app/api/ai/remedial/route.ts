@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentStudent } from "@/lib/auth";
 import { getSubjectAndChapterAnyGrade as getSubjectAndChapter } from "@/data/cbseAllGrades";
 import { generateStructuredJson } from "@/lib/gemini";
-import { getDb, recalculateChapterMastery } from "@/lib/db";
+import { dbRun, recalculateChapterMastery } from "@/lib/db";
 
 interface RemedialDrill {
   question: string;
@@ -111,41 +111,30 @@ export async function PUT(req: Request) {
 
     const percentage = Math.round((correct / Math.max(1, drills.length)) * 100);
     const passed = percentage >= 67;
-    const db = getDb();
 
     if (passed) {
-      db.prepare(
+      await dbRun(
         `INSERT INTO chapter_progress (student_id, subject_id, chapter_id, remedial_done, status)
          VALUES (?, ?, ?, 1, 'mastered')
          ON CONFLICT(student_id, subject_id, chapter_id)
-         DO UPDATE SET remedial_done = 1, updated_at = datetime('now')`
-      ).run(student.id, subjectId, chapterId);
+         DO UPDATE SET remedial_done = 1, updated_at = datetime('now')`,
+        [student.id, subjectId, chapterId]
+      );
     }
 
-    db.prepare(
+    await dbRun(
       `INSERT INTO assessments (student_id, subject_id, chapter_id, assessment_type, title, score, max_score, percentage)
-       VALUES (?, ?, ?, 'remedial', ?, ?, ?, ?)`
-    ).run(
-      student.id,
-      subjectId,
-      chapterId,
-      `Remedial Mastery Check: ${found.chapter.title}`,
-      correct,
-      drills.length,
-      percentage
+       VALUES (?, ?, ?, 'remedial', ?, ?, ?, ?)`,
+      [student.id, subjectId, chapterId, `Remedial Mastery Check: ${found.chapter.title}`, correct, drills.length, percentage]
     );
 
-    db.prepare(
+    await dbRun(
       `INSERT INTO study_logs (student_id, subject_id, chapter_id, activity_type, duration_minutes, notes)
-       VALUES (?, ?, ?, 'remedial', 7, ?)`
-    ).run(
-      student.id,
-      subjectId,
-      chapterId,
-      `Remedial drill: ${correct}/${drills.length} (${passed ? "Passed" : "Retry"})`
+       VALUES (?, ?, ?, 'remedial', 7, ?)`,
+      [student.id, subjectId, chapterId, `Remedial drill: ${correct}/${drills.length} (${passed ? "Passed" : "Retry"})`]
     );
 
-    recalculateChapterMastery(db, student.id, subjectId, chapterId);
+    await recalculateChapterMastery(student.id, subjectId, chapterId);
 
     return NextResponse.json({
       score: correct,

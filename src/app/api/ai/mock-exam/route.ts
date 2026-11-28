@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentStudent } from "@/lib/auth";
 import { CBSE_CLASS_10_SUBJECTS } from "@/data/cbse10";
 import { generateStructuredJson } from "@/lib/gemini";
-import { getDb } from "@/lib/db";
+import { dbRun } from "@/lib/db";
 
 export interface MockMcq {
   id: string;
@@ -203,29 +203,30 @@ ${paper.subjective
       (totalAwarded / Math.max(1, paper.totalMarks)) * 100
     );
 
-    const db = getDb();
-    db.prepare(
+    await dbRun(
       `INSERT INTO assessments (student_id, subject_id, chapter_id, assessment_type, title, score, max_score, percentage, competency_breakdown_json, details_json)
-       VALUES (?, ?, 'full-syllabus', 'mock_exam', ?, ?, ?, ?, ?, ?)`
-    ).run(
-      student.id,
-      paper.subjectId,
-      `CBSE ${paper.mode === "full" ? "Full" : "Mini"} Mock Exam: ${paper.subjectName}`,
-      totalAwarded,
-      paper.totalMarks,
-      percentage,
-      JSON.stringify({ mcqScore, subjScore }),
-      JSON.stringify({ overallExaminerRemark: graded.overallExaminerRemark })
+       VALUES (?, ?, 'full-syllabus', 'mock_exam', ?, ?, ?, ?, ?, ?)`,
+      [
+        student.id,
+        paper.subjectId,
+        `CBSE ${paper.mode === "full" ? "Full" : paper.mode === "board80" ? "80-Mark" : "Mini"} Mock Exam: ${paper.subjectName}`,
+        totalAwarded,
+        paper.totalMarks,
+        percentage,
+        JSON.stringify({ mcqScore, subjScore }),
+        JSON.stringify({ overallExaminerRemark: graded.overallExaminerRemark }),
+      ]
     );
 
-    db.prepare(
+    await dbRun(
       `INSERT INTO study_logs (student_id, subject_id, chapter_id, activity_type, duration_minutes, notes)
-       VALUES (?, ?, 'full-syllabus', 'mock_exam', ?, ?)`
-    ).run(
-      student.id,
-      paper.subjectId,
-      paper.durationMinutes,
-      `Mock Exam ${totalAwarded}/${paper.totalMarks} (${percentage}%)`
+       VALUES (?, ?, 'full-syllabus', 'mock_exam', ?, ?)`,
+      [
+        student.id,
+        paper.subjectId,
+        paper.durationMinutes,
+        `Mock Exam ${totalAwarded}/${paper.totalMarks} (${percentage}%)`,
+      ]
     );
 
     return NextResponse.json({
