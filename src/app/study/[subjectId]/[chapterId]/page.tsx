@@ -125,12 +125,16 @@ function StudyChapterContent() {
   const [caseLoading, setCaseLoading] = useState(false);
 
   // Stage 4: CBSE Step Grader
-  const [marksType, setMarksType] = useState<3 | 5>(3);
+  const [marksType, setMarksType] = useState<2 | 3 | 5>(3);
   const [boardQuestion, setBoardQuestion] = useState<{
+    yearBadge?: string;
+    commonMistake?: string;
     question: string;
     marks: number;
     valuePoints: string[];
   } | null>(null);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [audioLoading, setAudioLoading] = useState(false);
   const [typedAnswer, setTypedAnswer] = useState("");
   const [imageBase64, setImageBase64] = useState<string | undefined>();
   const [imageMime, setImageMime] = useState<string | undefined>();
@@ -310,6 +314,53 @@ function StudyChapterContent() {
       setCaseResult(json);
     } finally {
       setCaseLoading(false);
+    }
+  }
+
+  async function generatePyqQuestion() {
+    setGradeLoading(true);
+    setGradeResult(null);
+    setErrorMsg("");
+    try {
+      const res = await fetch("/api/ai/pyq", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subjectId: subject.id,
+          chapterId: chapter.id,
+          marks: marksType,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error);
+      setBoardQuestion(json);
+    } catch (e) {
+      setErrorMsg(e instanceof Error ? e.message : "Failed to generate PYQ");
+    } finally {
+      setGradeLoading(false);
+    }
+  }
+
+  async function generateAiAudioPodcast() {
+    setAudioLoading(true);
+    setErrorMsg("");
+    try {
+      const res = await fetch("/api/ai/audio", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subjectId: subject.id,
+          chapterId: chapter.id,
+          summaryLines: studyAids?.summary,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error);
+      setAudioUrl(json.audioDataUrl);
+    } catch (e) {
+      setErrorMsg(e instanceof Error ? e.message : "Audio generation failed");
+    } finally {
+      setAudioLoading(false);
     }
   }
 
@@ -650,25 +701,38 @@ function StudyChapterContent() {
               {studyAids && (
                 <div className="mt-6 space-y-6">
                   <div>
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="text-xs font-semibold uppercase text-[#FF4F00]">
                         Chapter Executive Summary
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (typeof window !== "undefined" && "speechSynthesis" in window) {
-                            window.speechSynthesis.cancel();
-                            const u = new SpeechSynthesisUtterance(studyAids.summary.join(". "));
-                            u.rate = 0.95;
-                            window.speechSynthesis.speak(u);
-                          }
-                        }}
-                        className="border border-[#E4E4E7] px-2.5 py-1 text-[11px] font-semibold text-[#111111] hover:border-[#111111]"
-                      >
-                        Listen (Audio Recap)
-                      </button>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={generateAiAudioPodcast}
+                          disabled={audioLoading}
+                          className="border border-[#111111] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#111111] hover:bg-[#111111] hover:text-white disabled:opacity-50"
+                        >
+                          {audioLoading ? "Generating AI Audio..." : "AI Audio Podcast (Gemini TTS)"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (typeof window !== "undefined" && "speechSynthesis" in window) {
+                              window.speechSynthesis.cancel();
+                              const u = new SpeechSynthesisUtterance(studyAids.summary.join(". "));
+                              u.rate = 0.95;
+                              window.speechSynthesis.speak(u);
+                            }
+                          }}
+                          className="border border-[#E4E4E7] px-2.5 py-1 text-[11px] font-semibold text-[#111111] hover:border-[#111111]"
+                        >
+                          Quick Listen
+                        </button>
+                      </div>
                     </div>
+                    {audioUrl && (
+                      <audio controls src={audioUrl} className="mt-3 w-full" />
+                    )}
                     <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[#111111]">
                       {studyAids.summary.map((line, i) => (
                         <li key={i}>{line}</li>
@@ -952,15 +1016,23 @@ function StudyChapterContent() {
                   answers or handwritten notebook photos.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <select
                   value={marksType}
-                  onChange={(e) => setMarksType(Number(e.target.value) as 3 | 5)}
+                  onChange={(e) => setMarksType(Number(e.target.value) as 2 | 3 | 5)}
                   className="border border-[#E4E4E7] px-3 py-2 text-xs font-semibold"
                 >
+                  <option value={2}>2-Mark Question</option>
                   <option value={3}>3-Mark Board Question</option>
                   <option value={5}>5-Mark Long Question</option>
                 </select>
+                <button
+                  onClick={generatePyqQuestion}
+                  disabled={gradeLoading}
+                  className="inline-flex items-center gap-2 border border-[#FF4F00] bg-[#FFF5F0] px-4 py-2 text-xs font-semibold text-[#111111] hover:bg-[#FF4F00] hover:text-white disabled:opacity-50"
+                >
+                  10-Year CBSE PYQ
+                </button>
                 <button
                   onClick={generateBoardQuestion}
                   disabled={gradeLoading}
@@ -976,11 +1048,17 @@ function StudyChapterContent() {
               <div className="space-y-5">
                 <div className="border border-[#111111] bg-[#F7F7F8] p-5">
                   <div className="text-xs font-bold uppercase text-[#FF4F00] tabular-nums">
-                    CBSE {boardQuestion.marks}-Mark Question
+                    {boardQuestion.yearBadge || `CBSE ${boardQuestion.marks}-Mark Question`}
                   </div>
                   <p className="mt-2 text-sm font-semibold text-[#111111]">
                     {boardQuestion.question}
                   </p>
+                  {boardQuestion.commonMistake && (
+                    <div className="mt-3 border-l-2 border-[#FF4F00] bg-white px-3 py-2 text-xs text-[#52525B]">
+                      <strong className="text-[#111111]">Examiner Alert:</strong>{" "}
+                      {boardQuestion.commonMistake}
+                    </div>
+                  )}
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-2">

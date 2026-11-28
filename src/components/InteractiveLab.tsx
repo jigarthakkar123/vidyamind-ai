@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { LabType } from "@/data/cbse10";
+import { IndiaMapLab } from "./IndiaMapLab";
 import {
   Sliders,
   Zap,
@@ -112,6 +113,35 @@ export function InteractiveLab({
       )}
     </div>
   );
+
+  // Social Science -> Interactive CBSE India Map Lab
+  if (subjectId === "social-science" || subjectId.includes("-sst")) {
+    return (
+      <div className="space-y-4">
+        <IndiaMapLab />
+        <div className="border border-[#E4E4E7] bg-[#F7F7F8] p-5">
+          <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#111111]">
+            <RotateCw className="h-4 w-4 text-[#FF4F00]" />
+            Key NCERT Topics — {chapterTitle}
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {keyTopics.map((topic, i) => (
+              <div
+                key={topic}
+                className="flex items-center gap-3 border border-[#E4E4E7] bg-white px-3.5 py-2.5 text-sm"
+              >
+                <span className="text-xs font-semibold text-[#FF4F00] tabular-nums">
+                  0{i + 1}
+                </span>
+                <span className="font-medium text-[#111111]">{topic}</span>
+              </div>
+            ))}
+          </div>
+          {aiDiagramBlock}
+        </div>
+      </div>
+    );
+  }
 
   if (labType === "quadratic-graph") {
     const discriminant = b * b - 4 * a * c;
