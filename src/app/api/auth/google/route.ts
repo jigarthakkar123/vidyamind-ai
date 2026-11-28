@@ -5,14 +5,18 @@ import { setSessionCookie } from "@/lib/auth";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
+  const forwardedHost = req.headers.get("x-forwarded-host") || req.headers.get("host");
+  const forwardedProto = req.headers.get("x-forwarded-proto") || url.protocol.replace(":", "");
+  const origin = forwardedHost ? `${forwardedProto}://${forwardedHost}` : url.origin;
+
   const code = url.searchParams.get("code");
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const redirectUri = `${url.origin}/api/auth/google`;
+  const redirectUri = `${origin}/api/auth/google`;
 
   if (!clientId || !clientSecret) {
     return NextResponse.redirect(
-      `${url.origin}/login?google_notice=Add+GOOGLE_CLIENT_ID+and+GOOGLE_CLIENT_SECRET+in+.env.local+to+enable+live+Gmail+OAuth`
+      `${origin}/login?google_notice=Add+GOOGLE_CLIENT_ID+and+GOOGLE_CLIENT_SECRET+in+.env.local+to+enable+live+Gmail+OAuth`
     );
   }
 
@@ -41,7 +45,7 @@ export async function GET(req: Request) {
 
     const tokenJson = (await tokenRes.json()) as { access_token?: string };
     if (!tokenJson.access_token) {
-      return NextResponse.redirect(`${url.origin}/login?google_notice=Google+token+exchange+failed`);
+      return NextResponse.redirect(`${origin}/login?google_notice=Google+token+exchange+failed`);
     }
 
     const userRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
@@ -55,7 +59,7 @@ export async function GET(req: Request) {
       picture?: string;
     };
     if (!profile.email) {
-      return NextResponse.redirect(`${url.origin}/login?google_notice=No+email+returned+from+Google`);
+      return NextResponse.redirect(`${origin}/login?google_notice=No+email+returned+from+Google`);
     }
 
     const db = getDb();
@@ -84,9 +88,9 @@ export async function GET(req: Request) {
     }
 
     await setSessionCookie(student.id);
-    return NextResponse.redirect(`${url.origin}/`);
+    return NextResponse.redirect(`${origin}/`);
   } catch (err) {
     console.error("Google OAuth error:", err);
-    return NextResponse.redirect(`${url.origin}/login?google_notice=Google+sign-in+error`);
+    return NextResponse.redirect(`${origin}/login?google_notice=Google+sign-in+error`);
   }
 }
